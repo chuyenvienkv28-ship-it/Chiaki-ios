@@ -1,0 +1,55 @@
+name: Build iOS IPA (unsigned)
+on:
+  workflow_dispatch:
+  push:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      # Ghim Python 3.12 (có sẵn wheel cho protobuf/grpcio-tools).
+      # Runner mặc định có Python quá mới trong /Library/Frameworks nên pip hay lỗi,
+      # và CMake lại nhặt đúng bản đó -> "No module named 'google'".
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Lấy mã lõi chiaki-ng và third-party cần dùng
+        run: |
+          git clone --depth 1 https://github.com/streetpea/chiaki-ng.git /tmp/chiaki-ng
+          git -C /tmp/chiaki-ng submodule update --init --depth 1 \
+            third-party/nanopb third-party/jerasure third-party/gf-complete third-party/curl
+          # Copy cả file ẩn, giữ nguyên thư mục ios/ của repo này
+          rsync -a --ignore-existing --exclude '.git' --exclude 'ios' /tmp/chiaki-ng/ ./
+          rm -rf /tmp/chiaki-ng
+          test -f third-party/nanopb/generator/nanopb_generator.py
+          test -f third-party/curl/CMakeLists.txt
+
+      - name: Công cụ
+        run: |
+          brew install cmake protobuf xcodegen
+          python -m pip install --upgrade pip
+          python -m pip install protobuf grpcio-tools
+          python -c "import google.protobuf as p; print('protobuf', p.__version__)"
+          echo "PYTHON_BIN=$(python -c 'import sys; print(sys.executable)')" >> "$GITHUB_ENV"
+
+      - name: Build dependencies (OpenSSL, curl, opus, libevent, json-c, miniupnpc)
+        run: |
+          chmod +x ios/scripts/*.sh
+          ./ios/scripts/build-deps.sh device
+
+      - name: Build libchiaki
+        run: ./ios/scripts/build-libchiaki.sh device
+
+      - name: Tạo IPA
+        run: ./ios/scripts/make-ipa.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChiakiRemote-ipa
+          path: build/ipa/ChiakiRemote.ipa
