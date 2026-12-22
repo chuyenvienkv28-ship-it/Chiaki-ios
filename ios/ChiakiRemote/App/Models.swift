@@ -45,6 +45,32 @@ struct StreamSettings: Codable {
     var rumbleEnabled: Bool = true
     var buttonHapticEnabled: Bool = true
     var swapCrossMoon: Bool = false
+    var psButtonVisible: Bool = true
+}
+
+extension StreamSettings {
+    enum CodingKeys: String, CodingKey {
+        case resolutionWidth, resolutionHeight, fps, bitrate
+        case discoveryEnabled, onScreenControlsEnabled, touchpadOnlyEnabled
+        case rumbleEnabled, buttonHapticEnabled, swapCrossMoon, psButtonVisible
+    }
+
+    // Giải mã chịu thiếu khóa: cài đặt lưu từ bản cũ (chưa có trường mới) vẫn đọc được, không bị reset.
+    init(from decoder: Decoder) throws {
+        self.init()
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        resolutionWidth = try c.decodeIfPresent(Int.self, forKey: .resolutionWidth) ?? resolutionWidth
+        resolutionHeight = try c.decodeIfPresent(Int.self, forKey: .resolutionHeight) ?? resolutionHeight
+        fps = try c.decodeIfPresent(Int.self, forKey: .fps) ?? fps
+        bitrate = try c.decodeIfPresent(Int.self, forKey: .bitrate) ?? bitrate
+        discoveryEnabled = try c.decodeIfPresent(Bool.self, forKey: .discoveryEnabled) ?? discoveryEnabled
+        onScreenControlsEnabled = try c.decodeIfPresent(Bool.self, forKey: .onScreenControlsEnabled) ?? onScreenControlsEnabled
+        touchpadOnlyEnabled = try c.decodeIfPresent(Bool.self, forKey: .touchpadOnlyEnabled) ?? touchpadOnlyEnabled
+        rumbleEnabled = try c.decodeIfPresent(Bool.self, forKey: .rumbleEnabled) ?? rumbleEnabled
+        buttonHapticEnabled = try c.decodeIfPresent(Bool.self, forKey: .buttonHapticEnabled) ?? buttonHapticEnabled
+        swapCrossMoon = try c.decodeIfPresent(Bool.self, forKey: .swapCrossMoon) ?? swapCrossMoon
+        psButtonVisible = try c.decodeIfPresent(Bool.self, forKey: .psButtonVisible) ?? psButtonVisible
+    }
 }
 
 @MainActor
