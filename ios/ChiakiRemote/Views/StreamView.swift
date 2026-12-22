@@ -26,70 +26,53 @@ struct StreamView: View {
                 .ignoresSafeArea()
 
             if settings.onScreenControlsEnabled {
-                if settings.touchpadOnlyEnabled {
-                    TouchpadOnlyOverlayView(inputMixer: inputMixer)
-                } else {
-                    VirtualPadView(inputMixer: inputMixer)
+                VirtualPadView(inputMixer: inputMixer, touchpadOnly: settings.touchpadOnlyEnabled)
+            }
+
+            // Nút PS: mờ, giữ-để-nhấn, có thể tắt (nút mắt ở thanh trên hoặc trong Cài đặt)
+            if settings.psButtonVisible {
+                VStack {
+                    Spacer()
+                    PressableView(onChange: { pressed in
+                        inputMixer.setVirtualButton(ChiakiButtonMask.ps, pressed: pressed)
+                    }) { pressed in
+                        Image(systemName: "playstation.logo")
+                            .font(.system(size: 20))
+                            .foregroundColor(.white.opacity(pressed ? 0.9 : 0.6))
+                            .frame(width: 48, height: 48)
+                            .background(Color(white: pressed ? 0.8 : 0.35, opacity: pressed ? 0.55 : 0.4))
+                            .clipShape(Circle())
+                            .contentShape(Circle())
+                    }
+                    .padding(.bottom, 12)
                 }
             }
 
+            // Thanh điều khiển nhỏ ở giữa phía trên
             VStack {
-                HStack(spacing: 12) {
-                    Button {
+                HStack(spacing: 14) {
+                    TopBarButton(symbol: "xmark", active: true) {
                         sessionManager.stop()
                         dismiss()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.title2)
-                            .foregroundColor(.white.opacity(0.8))
-                            .padding(8)
-                            .background(Color.black.opacity(0.55))
-                            .clipShape(Circle())
                     }
-
-                    Button {
-                        inputMixer.setVirtualButton(ChiakiButtonMask.ps, pressed: true)
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-                            inputMixer.setVirtualButton(ChiakiButtonMask.ps, pressed: false)
-                        }
-                    } label: {
-                        Image(systemName: "playstation.logo")
-                            .font(.headline)
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(Color.blue.opacity(0.75))
-                            .cornerRadius(16)
+                    TopBarButton(symbol: settings.psButtonVisible ? "eye" : "eye.slash", active: settings.psButtonVisible) {
+                        withAnimation { settings.psButtonVisible.toggle() }
                     }
-
-                    Spacer()
-
                     if settings.onScreenControlsEnabled {
-                        Button {
+                        TopBarButton(symbol: "hand.tap", active: settings.touchpadOnlyEnabled) {
                             withAnimation { settings.touchpadOnlyEnabled.toggle() }
-                        } label: {
-                            Image(systemName: settings.touchpadOnlyEnabled ? "rectangle.and.hand.point.up.left.filled" : "rectangle.and.hand.point.up.left")
-                                .font(.title3)
-                                .foregroundColor(settings.touchpadOnlyEnabled ? .cyan : .white.opacity(0.85))
-                                .padding(8)
-                                .background(Color.black.opacity(0.55))
-                                .clipShape(Circle())
                         }
                     }
-
-                    Button {
+                    TopBarButton(symbol: settings.onScreenControlsEnabled ? "gamecontroller.fill" : "gamecontroller",
+                                 active: settings.onScreenControlsEnabled) {
                         withAnimation { settings.onScreenControlsEnabled.toggle() }
-                    } label: {
-                        Image(systemName: settings.onScreenControlsEnabled ? "gamecontroller.fill" : "gamecontroller")
-                            .font(.title3)
-                            .foregroundColor(settings.onScreenControlsEnabled ? .white : .gray)
-                            .padding(8)
-                            .background(Color.black.opacity(0.55))
-                            .clipShape(Circle())
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 12)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 5)
+                .background(Color.black.opacity(0.35))
+                .clipShape(Capsule())
+                .padding(.top, 8)
 
                 Spacer()
             }
@@ -129,33 +112,19 @@ struct StreamView: View {
     }
 }
 
-struct TouchpadOnlyOverlayView: View {
-    @ObservedObject var inputMixer: InputMixer
+/// Nút nhỏ trên thanh điều khiển phía trên.
+private struct TopBarButton: View {
+    let symbol: String
+    let active: Bool
+    let action: () -> Void
 
     var body: some View {
-        GeometryReader { geo in
-            Color.clear
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(active ? .white.opacity(0.85) : .white.opacity(0.4))
+                .frame(width: 30, height: 30)
                 .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { value in
-                            let nx = value.location.x / max(1, geo.size.width)
-                            let ny = value.location.y / max(1, geo.size.height)
-                            inputMixer.setTouchpadPoint(active: true, normalizedX: nx, normalizedY: ny, clicked: false)
-                        }
-                        .onEnded { value in
-                            let nx = value.location.x / max(1, geo.size.width)
-                            let ny = value.location.y / max(1, geo.size.height)
-                            inputMixer.setTouchpadPoint(active: false, normalizedX: nx, normalizedY: ny, clicked: false)
-                        }
-                )
-                .onTapGesture {
-                    inputMixer.setVirtualButton(ChiakiButtonMask.touchpad, pressed: true)
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-                        inputMixer.setVirtualButton(ChiakiButtonMask.touchpad, pressed: false)
-                    }
-                }
         }
-        .ignoresSafeArea()
     }
 }

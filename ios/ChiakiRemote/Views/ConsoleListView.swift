@@ -628,7 +628,8 @@ struct StreamSettingsSheet: View {
 
                 Section(header: Text("Controls & Haptics")) {
                     Toggle("On-Screen Controls", isOn: $settings.onScreenControlsEnabled)
-                    Toggle("Touchpad Only", isOn: $settings.touchpadOnlyEnabled)
+                    Toggle("Touchpad Button Only", isOn: $settings.touchpadOnlyEnabled)
+                    Toggle("Show PS Button", isOn: $settings.psButtonVisible)
                     Toggle("Rumble", isOn: $settings.rumbleEnabled)
                     Toggle("Touch Haptics", isOn: $settings.buttonHapticEnabled)
                     Toggle("Swap Cross/Moon and Box/Pyramid", isOn: $settings.swapCrossMoon)

@@ -1,141 +1,23 @@
 import SwiftUI
 
-struct VirtualPadView: View {
-    @ObservedObject var inputMixer: InputMixer
+// MARK: - Kiểu dáng chung (xám mờ, trong suốt - giống Chiaki-Up)
 
-    var body: some View {
-        VStack {
-            // Hàng nút L1/L2 - Options/Touchpad - R1/R2
-            HStack {
-                HStack(spacing: 8) {
-                    TriggerButton(title: "L2") { pressed in
-                        inputMixer.setVirtualTrigger(isL2: true, pressed: pressed)
-                    }
-                    PadButton(label: "L1", mask: ChiakiButtonMask.l1, inputMixer: inputMixer, width: 52, height: 34)
-                }
-
-                Spacer()
-
-                HStack(spacing: 10) {
-                    PadButton(label: "Share", mask: ChiakiButtonMask.share, inputMixer: inputMixer, width: 54, height: 30)
-                    PadButton(label: "Touchpad", mask: ChiakiButtonMask.touchpad, inputMixer: inputMixer, width: 90, height: 30)
-                    PadButton(label: "Options", mask: ChiakiButtonMask.options, inputMixer: inputMixer, width: 58, height: 30)
-                }
-
-                Spacer()
-
-                HStack(spacing: 8) {
-                    PadButton(label: "R1", mask: ChiakiButtonMask.r1, inputMixer: inputMixer, width: 52, height: 34)
-                    TriggerButton(title: "R2") { pressed in
-                        inputMixer.setVirtualTrigger(isL2: false, pressed: pressed)
-                    }
-                }
-            }
-            .padding(.horizontal, 24)
-            .padding(.top, 52)
-
-            Spacer()
-
-            // Cụm D-Pad & Cần gạt trái + Cụm nút mặt & Cần gạt phải
-            HStack(alignment: .bottom) {
-                VStack(spacing: 14) {
-                    // D-Pad
-                    VStack(spacing: 4) {
-                        PadButton(symbol: "arrowtriangle.up.fill", mask: ChiakiButtonMask.dpadUp, inputMixer: inputMixer, width: 42, height: 42)
-                        HStack(spacing: 34) {
-                            PadButton(symbol: "arrowtriangle.left.fill", mask: ChiakiButtonMask.dpadLeft, inputMixer: inputMixer, width: 42, height: 42)
-                            PadButton(symbol: "arrowtriangle.right.fill", mask: ChiakiButtonMask.dpadRight, inputMixer: inputMixer, width: 42, height: 42)
-                        }
-                        PadButton(symbol: "arrowtriangle.down.fill", mask: ChiakiButtonMask.dpadDown, inputMixer: inputMixer, width: 42, height: 42)
-                    }
-
-                    VirtualStickView { x, y in
-                        inputMixer.setVirtualStick(isLeft: true, x: x, y: y)
-                    }
-                }
-
-                Spacer()
-
-                VStack(spacing: 14) {
-                    // Cụm nút Tam giác / Vuông / Tròn / X
-                    VStack(spacing: 4) {
-                        PadButton(symbol: "triangle", mask: ChiakiButtonMask.pyramid, inputMixer: inputMixer, width: 44, height: 44)
-                        HStack(spacing: 36) {
-                            PadButton(symbol: "square", mask: ChiakiButtonMask.box, inputMixer: inputMixer, width: 44, height: 44)
-                            PadButton(symbol: "circle", mask: ChiakiButtonMask.moon, inputMixer: inputMixer, width: 44, height: 44)
-                        }
-                        PadButton(symbol: "xmark", mask: ChiakiButtonMask.cross, inputMixer: inputMixer, width: 44, height: 44)
-                    }
-
-                    VirtualStickView { x, y in
-                        inputMixer.setVirtualStick(isLeft: false, x: x, y: y)
-                    }
-                }
-            }
-            .padding(.horizontal, 28)
-            .padding(.bottom, 20)
-        }
+private enum PadStyle {
+    static func fill(_ pressed: Bool) -> Color {
+        pressed ? Color(white: 0.85, opacity: 0.55) : Color(white: 0.35, opacity: 0.45)
     }
+    static let glyph = Color.white.opacity(0.62)
+    static let outline = Color.white.opacity(0.14)
 }
 
-private struct PadButton: View {
-    var label: String? = nil
-    var symbol: String? = nil
-    let mask: UInt32
-    @ObservedObject var inputMixer: InputMixer
-    var width: CGFloat = 44
-    var height: CGFloat = 44
-    @State private var isPressed = false
-
-    var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: width == height ? width / 2 : 10)
-                .fill(isPressed ? Color.blue.opacity(0.6) : Color.white.opacity(0.16))
-                .overlay(
-                    RoundedRectangle(cornerRadius: width == height ? width / 2 : 10)
-                        .stroke(Color.white.opacity(0.3), lineWidth: 1)
-                )
-
-            if let symbol = symbol {
-                Image(systemName: symbol)
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundColor(.white)
-            } else if let label = label {
-                Text(label)
-                    .font(.caption.bold())
-                    .foregroundColor(.white)
-            }
-        }
-        .frame(width: width, height: height)
-        .gesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in
-                    if !isPressed {
-                        isPressed = true
-                        inputMixer.setVirtualButton(mask, pressed: true)
-                    }
-                }
-                .onEnded { _ in
-                    isPressed = false
-                    inputMixer.setVirtualButton(mask, pressed: false)
-                }
-        )
-    }
-}
-
-private struct TriggerButton: View {
-    let title: String
+/// Vùng cảm ứng giữ-để-nhấn: báo `true` khi chạm xuống, `false` khi nhả.
+struct PressableView<Content: View>: View {
     let onChange: (Bool) -> Void
+    @ViewBuilder let content: (Bool) -> Content
     @State private var isPressed = false
 
     var body: some View {
-        Text(title)
-            .font(.caption.bold())
-            .foregroundColor(.white)
-            .frame(width: 52, height: 34)
-            .background(isPressed ? Color.blue.opacity(0.6) : Color.white.opacity(0.16))
-            .cornerRadius(10)
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.3), lineWidth: 1))
+        content(isPressed)
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { _ in
@@ -152,40 +34,273 @@ private struct TriggerButton: View {
     }
 }
 
-private struct VirtualStickView: View {
-    let onMove: (Float, Float) -> Void
-    @State private var dragOffset: CGSize = .zero
-    private let maxRadius: CGFloat = 34
+// MARK: - Bố cục chính
+
+/// Tay cầm ảo bố trí như Chiaki-Up:
+/// L2/L1 và R2/R1 hình thoi ở hai góc trên, D-pad bên trái, 4 nút mặt bên phải,
+/// L3/R3 ở hai góc dưới, Share/Touchpad/Options là các nút dẹt phía trên.
+/// Cần analog không vẽ cố định: chạm kéo ở nửa trái/phải màn hình để điều khiển (vòng tròn hiện ra khi chạm).
+///
+/// `touchpadOnly = true`: chỉ hiện duy nhất nút Touchpad (tương ứng nút bấm touchpad của DualSense),
+/// dùng khi bạn chơi bằng tay cầm thật nhưng tay cầm đó không có nút touchpad.
+struct VirtualPadView: View {
+    @ObservedObject var inputMixer: InputMixer
+    var touchpadOnly: Bool = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+
+            ZStack {
+                if touchpadOnly {
+                    RectKey(label: "Touchpad", width: 140, height: 44, corner: 14, fontSize: 15) { pressed in
+                        inputMixer.setVirtualButton(ChiakiButtonMask.touchpad, pressed: pressed)
+                    }
+                    .position(x: w / 2, y: 68)
+                } else {
+                    FloatingSticksLayer(inputMixer: inputMixer)
+
+                    // --- Vai trái / phải ---
+                    DiamondKey(label: "L2") { inputMixer.setVirtualTrigger(isL2: true, pressed: $0) }
+                        .position(x: 42, y: 40)
+                    DiamondKey(label: "L1") { inputMixer.setVirtualButton(ChiakiButtonMask.l1, pressed: $0) }
+                        .position(x: 98, y: 96)
+                    DiamondKey(label: "R2") { inputMixer.setVirtualTrigger(isL2: false, pressed: $0) }
+                        .position(x: w - 42, y: 40)
+                    DiamondKey(label: "R1") { inputMixer.setVirtualButton(ChiakiButtonMask.r1, pressed: $0) }
+                        .position(x: w - 98, y: 96)
+
+                    // --- Share / Touchpad / Options ---
+                    RectKey(label: "Share", width: 66, height: 26, corner: 13, fontSize: 11) {
+                        inputMixer.setVirtualButton(ChiakiButtonMask.share, pressed: $0)
+                    }
+                    .position(x: w * 0.30, y: 66)
+                    RectKey(label: "Touchpad", width: 92, height: 26, corner: 13, fontSize: 11) {
+                        inputMixer.setVirtualButton(ChiakiButtonMask.touchpad, pressed: $0)
+                    }
+                    .position(x: w * 0.50, y: 66)
+                    RectKey(label: "Options", width: 66, height: 26, corner: 13, fontSize: 11) {
+                        inputMixer.setVirtualButton(ChiakiButtonMask.options, pressed: $0)
+                    }
+                    .position(x: w * 0.70, y: 66)
+
+                    // --- D-pad (hình chữ thập) ---
+                    let dx: CGFloat = 104
+                    let dy: CGFloat = h * 0.5
+                    let reach: CGFloat = 52
+                    RectKey(symbol: "arrowtriangle.up.fill", width: 46, height: 54, corner: 10) {
+                        inputMixer.setVirtualButton(ChiakiButtonMask.dpadUp, pressed: $0)
+                    }
+                    .position(x: dx, y: dy - reach)
+                    RectKey(symbol: "arrowtriangle.down.fill", width: 46, height: 54, corner: 10) {
+                        inputMixer.setVirtualButton(ChiakiButtonMask.dpadDown, pressed: $0)
+                    }
+                    .position(x: dx, y: dy + reach)
+                    RectKey(symbol: "arrowtriangle.left.fill", width: 54, height: 46, corner: 10) {
+                        inputMixer.setVirtualButton(ChiakiButtonMask.dpadLeft, pressed: $0)
+                    }
+                    .position(x: dx - reach, y: dy)
+                    RectKey(symbol: "arrowtriangle.right.fill", width: 54, height: 46, corner: 10) {
+                        inputMixer.setVirtualButton(ChiakiButtonMask.dpadRight, pressed: $0)
+                    }
+                    .position(x: dx + reach, y: dy)
+
+                    // --- Cụm 4 nút mặt ---
+                    let fx = w - 124
+                    let fy: CGFloat = h * 0.5
+                    let gap: CGFloat = 56
+                    CircleKey(symbol: "triangle", size: 56) {
+                        inputMixer.setVirtualButton(ChiakiButtonMask.pyramid, pressed: $0)
+                    }
+                    .position(x: fx, y: fy - gap)
+                    CircleKey(symbol: "square", size: 56) {
+                        inputMixer.setVirtualButton(ChiakiButtonMask.box, pressed: $0)
+                    }
+                    .position(x: fx - gap, y: fy)
+                    CircleKey(symbol: "circle", size: 56) {
+                        inputMixer.setVirtualButton(ChiakiButtonMask.moon, pressed: $0)
+                    }
+                    .position(x: fx + gap, y: fy)
+                    CircleKey(symbol: "xmark", size: 56) {
+                        inputMixer.setVirtualButton(ChiakiButtonMask.cross, pressed: $0)
+                    }
+                    .position(x: fx, y: fy + gap)
+
+                    // --- L3 / R3 ở hai góc dưới ---
+                    CornerKey(label: "L3", isLeft: true) { inputMixer.setVirtualButton(ChiakiButtonMask.l3, pressed: $0) }
+                        .position(x: 0, y: h)
+                    CornerKey(label: "R3", isLeft: false) { inputMixer.setVirtualButton(ChiakiButtonMask.r3, pressed: $0) }
+                        .position(x: w, y: h)
+                }
+            }
+            .frame(width: w, height: h)
+        }
+    }
+}
+
+// MARK: - Các loại nút
+
+/// Nút hình thoi bo góc (L1/L2/R1/R2).
+private struct DiamondKey: View {
+    let label: String
+    let onChange: (Bool) -> Void
+
+    var body: some View {
+        PressableView(onChange: onChange) { pressed in
+            ZStack {
+                RoundedRectangle(cornerRadius: 16)
+                    .fill(PadStyle.fill(pressed))
+                    .frame(width: 60, height: 60)
+                    .rotationEffect(.degrees(45))
+                Text(label)
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundColor(PadStyle.glyph)
+            }
+            .frame(width: 78, height: 78)
+            .contentShape(Circle())
+        }
+    }
+}
+
+/// Nút chữ nhật bo góc: các nhánh D-pad, Share/Touchpad/Options.
+private struct RectKey: View {
+    var label: String? = nil
+    var symbol: String? = nil
+    let width: CGFloat
+    let height: CGFloat
+    var corner: CGFloat = 10
+    var fontSize: CGFloat = 12
+    let onChange: (Bool) -> Void
+
+    init(label: String? = nil, symbol: String? = nil, width: CGFloat, height: CGFloat,
+         corner: CGFloat = 10, fontSize: CGFloat = 12, onChange: @escaping (Bool) -> Void) {
+        self.label = label
+        self.symbol = symbol
+        self.width = width
+        self.height = height
+        self.corner = corner
+        self.fontSize = fontSize
+        self.onChange = onChange
+    }
+
+    var body: some View {
+        PressableView(onChange: onChange) { pressed in
+            ZStack {
+                RoundedRectangle(cornerRadius: corner)
+                    .fill(PadStyle.fill(pressed))
+                RoundedRectangle(cornerRadius: corner)
+                    .stroke(PadStyle.outline, lineWidth: 1)
+                if let symbol = symbol {
+                    Image(systemName: symbol)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(PadStyle.glyph.opacity(0.7))
+                } else if let label = label {
+                    Text(label)
+                        .font(.system(size: fontSize, weight: .semibold))
+                        .foregroundColor(PadStyle.glyph)
+                }
+            }
+            .frame(width: width, height: height)
+            .contentShape(RoundedRectangle(cornerRadius: corner))
+        }
+    }
+}
+
+/// Nút tròn với biểu tượng (4 nút mặt).
+private struct CircleKey: View {
+    let symbol: String
+    let size: CGFloat
+    let onChange: (Bool) -> Void
+
+    var body: some View {
+        PressableView(onChange: onChange) { pressed in
+            ZStack {
+                Circle().fill(PadStyle.fill(pressed))
+                Circle().stroke(PadStyle.outline, lineWidth: 1)
+                Image(systemName: symbol)
+                    .font(.system(size: size * 0.42, weight: .regular))
+                    .foregroundColor(PadStyle.glyph)
+            }
+            .frame(width: size, height: size)
+            .contentShape(Circle())
+        }
+    }
+}
+
+/// Nút L3/R3: hình tròn lớn đặt tâm đúng góc dưới nên chỉ lộ một phần tư.
+private struct CornerKey: View {
+    let label: String
+    let isLeft: Bool
+    let onChange: (Bool) -> Void
+
+    var body: some View {
+        PressableView(onChange: onChange) { pressed in
+            ZStack {
+                Circle().fill(PadStyle.fill(pressed))
+                Text(label)
+                    .font(.system(size: 24, weight: .semibold))
+                    .foregroundColor(PadStyle.glyph)
+                    .offset(x: isLeft ? 36 : -36, y: -36)
+            }
+            .frame(width: 130, height: 130)
+            .contentShape(Circle())
+        }
+    }
+}
+
+// MARK: - Cần analog nổi (chạm kéo ở nửa màn hình)
+
+private struct FloatingSticksLayer: View {
+    @ObservedObject var inputMixer: InputMixer
+
+    var body: some View {
+        HStack(spacing: 0) {
+            StickZone(isLeft: true, inputMixer: inputMixer)
+            StickZone(isLeft: false, inputMixer: inputMixer)
+        }
+    }
+}
+
+private struct StickZone: View {
+    let isLeft: Bool
+    @ObservedObject var inputMixer: InputMixer
+    @State private var origin: CGPoint? = nil
+    @State private var offset: CGSize = .zero
+    private let radius: CGFloat = 60
 
     var body: some View {
         ZStack {
-            Circle()
-                .fill(Color.white.opacity(0.12))
-                .frame(width: 88, height: 88)
-                .overlay(Circle().stroke(Color.white.opacity(0.25), lineWidth: 1))
-
-            Circle()
-                .fill(Color.white.opacity(0.45))
-                .frame(width: 38, height: 38)
-                .offset(dragOffset)
+            Color.clear.contentShape(Rectangle())
+            if let o = origin {
+                Circle()
+                    .stroke(Color.white.opacity(0.25), lineWidth: 2)
+                    .frame(width: radius * 2, height: radius * 2)
+                    .position(o)
+                Circle()
+                    .fill(Color.white.opacity(0.35))
+                    .frame(width: 46, height: 46)
+                    .position(x: o.x + offset.width, y: o.y + offset.height)
+            }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { value in
+                    if origin == nil { origin = value.startLocation }
                     let dx = value.translation.width
                     let dy = value.translation.height
                     let dist = hypot(dx, dy)
-                    if dist > maxRadius {
-                        let scale = maxRadius / dist
-                        dragOffset = CGSize(width: dx * scale, height: dy * scale)
-                    } else {
-                        dragOffset = value.translation
-                    }
-                    onMove(Float(dragOffset.width / maxRadius), Float(dragOffset.height / maxRadius))
+                    let scale: CGFloat = dist > radius ? radius / dist : 1
+                    offset = CGSize(width: dx * scale, height: dy * scale)
+                    inputMixer.setVirtualStick(isLeft: isLeft,
+                                               x: Float(offset.width / radius),
+                                               y: Float(offset.height / radius))
                 }
                 .onEnded { _ in
-                    dragOffset = .zero
-                    onMove(0, 0)
+                    origin = nil
+                    offset = .zero
+                    inputMixer.setVirtualStick(isLeft: isLeft, x: 0, y: 0)
                 }
         )
     }
