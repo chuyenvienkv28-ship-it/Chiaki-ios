@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - Kiểu dáng chung (xám mờ, trong suốt - giống Chiaki-Up)
 
@@ -40,12 +41,8 @@ struct PressableView<Content: View>: View {
 /// L2/L1 và R2/R1 hình thoi ở hai góc trên, D-pad bên trái, 4 nút mặt bên phải,
 /// L3/R3 ở hai góc dưới, Share/Touchpad/Options là các nút dẹt phía trên.
 /// Cần analog không vẽ cố định: chạm kéo ở nửa trái/phải màn hình để điều khiển (vòng tròn hiện ra khi chạm).
-///
-/// `touchpadOnly = true`: chỉ hiện duy nhất nút Touchpad (tương ứng nút bấm touchpad của DualSense),
-/// dùng khi bạn chơi bằng tay cầm thật nhưng tay cầm đó không có nút touchpad.
 struct VirtualPadView: View {
     @ObservedObject var inputMixer: InputMixer
-    var touchpadOnly: Bool = false
 
     var body: some View {
         GeometryReader { geo in
@@ -53,23 +50,17 @@ struct VirtualPadView: View {
             let h = geo.size.height
 
             ZStack {
-                if touchpadOnly {
-                    RectKey(label: "Touchpad", width: 140, height: 44, corner: 14, fontSize: 15) { pressed in
-                        inputMixer.setVirtualButton(ChiakiButtonMask.touchpad, pressed: pressed)
-                    }
-                    .position(x: w / 2, y: 68)
-                } else {
                     FloatingSticksLayer(inputMixer: inputMixer)
 
                     // --- Vai trái / phải ---
                     DiamondKey(label: "L2") { inputMixer.setVirtualTrigger(isL2: true, pressed: $0) }
                         .position(x: 42, y: 40)
                     DiamondKey(label: "L1") { inputMixer.setVirtualButton(ChiakiButtonMask.l1, pressed: $0) }
-                        .position(x: 98, y: 96)
+                        .position(x: 134, y: 40)
                     DiamondKey(label: "R2") { inputMixer.setVirtualTrigger(isL2: false, pressed: $0) }
                         .position(x: w - 42, y: 40)
                     DiamondKey(label: "R1") { inputMixer.setVirtualButton(ChiakiButtonMask.r1, pressed: $0) }
-                        .position(x: w - 98, y: 96)
+                        .position(x: w - 134, y: 40)
 
                     // --- Share / Touchpad / Options ---
                     RectKey(label: "Share", width: 66, height: 26, corner: 13, fontSize: 11) {
@@ -132,7 +123,6 @@ struct VirtualPadView: View {
                         .position(x: 0, y: h)
                     CornerKey(label: "R3", isLeft: false) { inputMixer.setVirtualButton(ChiakiButtonMask.r3, pressed: $0) }
                         .position(x: w, y: h)
-                }
             }
             .frame(width: w, height: h)
         }
@@ -303,5 +293,85 @@ private struct StickZone: View {
                     inputMixer.setVirtualStick(isLeft: isLeft, x: 0, y: 0)
                 }
         )
+    }
+}
+
+
+// MARK: - Touchpad toàn màn hình (giống touchpad của DualSense)
+
+/// Cả màn hình là một touchpad:
+/// - Vuốt/chạm giữ: gửi vị trí ngón tay lên touchpad của PS (như vuốt trên touchpad DS5).
+/// - Chạm nhanh (không di chuyển): gửi thêm một lần nhấn nút Touchpad (click), như bấm vào touchpad DS5.
+struct TouchpadSurface: View {
+    @ObservedObject var inputMixer: InputMixer
+    @State private var touchPoint: CGPoint? = nil
+    @State private var startTime: Date? = nil
+    @State private var startPoint: CGPoint = .zero
+    @State private var moved = false
+    @State private var generation = 0
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                Color.white.opacity(0.001)
+                RoundedRectangle(cornerRadius: 22)
+                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                    .padding(10)
+                Text("Touchpad")
+                    .font(.system(size: 28, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.12))
+                if let p = touchPoint {
+                    Circle()
+                        .fill(Color.white.opacity(0.25))
+                        .frame(width: 54, height: 54)
+                        .position(p)
+                }
+            }
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        let p = value.location
+                        if startTime == nil {
+                            startTime = Date()
+                            startPoint = value.startLocation
+                            moved = false
+                            generation += 1
+                        }
+                        if hypot(p.x - startPoint.x, p.y - startPoint.y) > 12 { moved = true }
+                        touchPoint = p
+                        inputMixer.setTouchpadPoint(
+                            active: true,
+                            normalizedX: p.x / max(1, geo.size.width),
+                            normalizedY: p.y / max(1, geo.size.height)
+                        )
+                    }
+                    .onEnded { value in
+                        let nx = value.location.x / max(1, geo.size.width)
+                        let ny = value.location.y / max(1, geo.size.height)
+                        let elapsed = Date().timeIntervalSince(startTime ?? Date())
+                        let isTap = !moved && elapsed < 0.35
+                        startTime = nil
+                        touchPoint = nil
+
+                        if isTap {
+                            // Click touchpad khi ngón vẫn đang chạm, rồi nhả sau một nhịp ngắn
+                            inputMixer.setTouchpadPoint(active: true, normalizedX: nx, normalizedY: ny, clicked: true)
+                            if inputMixer.buttonHapticEnabled {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            }
+                            let g = generation
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) {
+                                // Bỏ qua nếu đã có lần chạm mới trong lúc chờ
+                                if g == generation {
+                                    inputMixer.setTouchpadPoint(active: false, normalizedX: nx, normalizedY: ny)
+                                }
+                            }
+                        } else {
+                            inputMixer.setTouchpadPoint(active: false, normalizedX: nx, normalizedY: ny)
+                        }
+                    }
+            )
+        }
     }
 }

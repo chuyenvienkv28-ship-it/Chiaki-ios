@@ -9,6 +9,10 @@ struct StreamView: View {
     @StateObject private var sessionManager: StreamSessionManager
     @StateObject private var inputMixer = InputMixer()
 
+    // Thanh công cụ ẩn mặc định, vuốt từ mép trái sang phải để hiện, tự ẩn sau vài giây
+    @State private var toolbarVisible = false
+    @State private var hideTask: Task<Void, Never>? = nil
+
     init(console: SavedConsole, settings: Binding<StreamSettings>) {
         self.console = console
         self._settings = settings
@@ -16,6 +20,21 @@ struct StreamView: View {
         let audio = AudioOutput()
         _videoRenderer = StateObject(wrappedValue: renderer)
         _sessionManager = StateObject(wrappedValue: StreamSessionManager(videoRenderer: renderer, audioOutput: audio))
+    }
+
+    private func scheduleHide() {
+        hideTask?.cancel()
+        hideTask = Task {
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            if !Task.isCancelled {
+                withAnimation { toolbarVisible = false }
+            }
+        }
+    }
+
+    private func showToolbar() {
+        withAnimation { toolbarVisible = true }
+        scheduleHide()
     }
 
     var body: some View {
@@ -26,7 +45,13 @@ struct StreamView: View {
                 .ignoresSafeArea()
 
             if settings.onScreenControlsEnabled {
-                VirtualPadView(inputMixer: inputMixer, touchpadOnly: settings.touchpadOnlyEnabled)
+                if settings.touchpadOnlyEnabled {
+                    // Cả màn hình là touchpad: vuốt = di chuyển trên touchpad, chạm nhanh = bấm touchpad
+                    TouchpadSurface(inputMixer: inputMixer)
+                        .ignoresSafeArea()
+                } else {
+                    VirtualPadView(inputMixer: inputMixer)
+                }
             }
 
             // Nút PS: mờ, giữ-để-nhấn, có thể tắt (nút mắt ở thanh trên hoặc trong Cài đặt)
@@ -48,33 +73,61 @@ struct StreamView: View {
                 }
             }
 
-            // Thanh điều khiển nhỏ ở giữa phía trên
-            VStack {
-                HStack(spacing: 14) {
-                    TopBarButton(symbol: "xmark", active: true) {
-                        sessionManager.stop()
-                        dismiss()
-                    }
-                    TopBarButton(symbol: settings.psButtonVisible ? "eye" : "eye.slash", active: settings.psButtonVisible) {
-                        withAnimation { settings.psButtonVisible.toggle() }
-                    }
-                    if settings.onScreenControlsEnabled {
-                        TopBarButton(symbol: "hand.tap", active: settings.touchpadOnlyEnabled) {
-                            withAnimation { settings.touchpadOnlyEnabled.toggle() }
+            // Vạch gợi ý + vùng vuốt ở mép trái: vuốt từ trái sang phải để hiện thanh công cụ
+            HStack(spacing: 0) {
+                ZStack(alignment: .leading) {
+                    Color.clear
+                    Capsule()
+                        .fill(Color.white.opacity(0.22))
+                        .frame(width: 4, height: 44)
+                        .padding(.leading, 4)
+                }
+                .frame(width: 26)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 12)
+                        .onEnded { value in
+                            if value.translation.width > 40 && abs(value.translation.height) < value.translation.width {
+                                showToolbar()
+                            }
+                        }
+                )
+                Spacer()
+            }
+            .ignoresSafeArea()
+
+            if toolbarVisible {
+                VStack {
+                    HStack(spacing: 14) {
+                        TopBarButton(symbol: "xmark", active: true) {
+                            sessionManager.stop()
+                            dismiss()
+                        }
+                        TopBarButton(symbol: settings.psButtonVisible ? "eye" : "eye.slash", active: settings.psButtonVisible) {
+                            withAnimation { settings.psButtonVisible.toggle() }
+                            scheduleHide()
+                        }
+                        if settings.onScreenControlsEnabled {
+                            TopBarButton(symbol: "hand.tap", active: settings.touchpadOnlyEnabled) {
+                                withAnimation { settings.touchpadOnlyEnabled.toggle() }
+                                scheduleHide()
+                            }
+                        }
+                        TopBarButton(symbol: settings.onScreenControlsEnabled ? "gamecontroller.fill" : "gamecontroller",
+                                     active: settings.onScreenControlsEnabled) {
+                            withAnimation { settings.onScreenControlsEnabled.toggle() }
+                            scheduleHide()
                         }
                     }
-                    TopBarButton(symbol: settings.onScreenControlsEnabled ? "gamecontroller.fill" : "gamecontroller",
-                                 active: settings.onScreenControlsEnabled) {
-                        withAnimation { settings.onScreenControlsEnabled.toggle() }
-                    }
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 5)
-                .background(Color.black.opacity(0.35))
-                .clipShape(Capsule())
-                .padding(.top, 8)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 6)
+                    .background(Color.black.opacity(0.55))
+                    .clipShape(Capsule())
+                    .padding(.top, 8)
 
-                Spacer()
+                    Spacer()
+                }
+                .transition(.move(edge: .leading).combined(with: .opacity))
             }
 
             if let error = sessionManager.errorMessage {
