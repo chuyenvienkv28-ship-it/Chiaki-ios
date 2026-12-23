@@ -13,6 +13,11 @@ on:
   push:
     paths: ["ios/**", ".github/workflows/ios.yml"]
 
+# Chỉ giữ một lần build: push mới sẽ hủy lần đang xếp hàng/đang chạy, tránh chiếm hàng đợi macOS
+concurrency:
+  group: ios-build
+  cancel-in-progress: true
+
 jobs:
   build:
     # macos-15 (Apple Silicon) thường có sẵn máy hơn và build nhanh hơn macos-15-intel
