@@ -1,12 +1,22 @@
 name: Build iOS IPA (unsigned)
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Máy chạy macOS (đổi nếu máy mặc định bị kẹt hàng đợi)"
+        type: choice
+        default: macos-15
+        options:
+          - macos-15
+          - macos-15-intel
+          - macos-14
   push:
     paths: ["ios/**", ".github/workflows/ios.yml"]
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    # macos-15 (Apple Silicon) thường có sẵn máy hơn và build nhanh hơn macos-15-intel
+    runs-on: ${{ github.event.inputs.runner || 'macos-15' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
