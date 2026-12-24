@@ -46,9 +46,12 @@ struct StreamView: View {
 
             if settings.onScreenControlsEnabled {
                 if settings.touchpadOnlyEnabled {
-                    // Cả màn hình là touchpad: vuốt = di chuyển trên touchpad, chạm nhanh = bấm touchpad
-                    TouchpadSurface(inputMixer: inputMixer)
-                        .ignoresSafeArea()
+                    // Touchpad nằm trong khung hình game: vuốt = di chuyển trên touchpad, chạm nhanh = bấm touchpad
+                    TouchpadSurface(
+                        inputMixer: inputMixer,
+                        aspect: CGFloat(max(1, settings.resolutionWidth)) / CGFloat(max(1, settings.resolutionHeight))
+                    )
+                    .ignoresSafeArea()
                 } else {
                     VirtualPadView(inputMixer: inputMixer)
                 }
@@ -61,12 +64,14 @@ struct StreamView: View {
                     PressableView(onChange: { pressed in
                         inputMixer.setVirtualButton(ChiakiButtonMask.ps, pressed: pressed)
                     }) { pressed in
+                        // Nút nhỏ (24pt) và rất mờ; vùng chạm 40pt để vẫn dễ bấm
                         Image(systemName: "playstation.logo")
-                            .font(.system(size: 20))
-                            .foregroundColor(.white.opacity(pressed ? 0.9 : 0.6))
-                            .frame(width: 48, height: 48)
-                            .background(Color(white: pressed ? 0.8 : 0.35, opacity: pressed ? 0.55 : 0.4))
+                            .font(.system(size: 10))
+                            .foregroundColor(.white.opacity(pressed ? 0.85 : 0.35))
+                            .frame(width: 24, height: 24)
+                            .background(Color(white: pressed ? 0.8 : 0.35, opacity: pressed ? 0.45 : 0.2))
                             .clipShape(Circle())
+                            .frame(width: 40, height: 40)
                             .contentShape(Circle())
                     }
                     .padding(.bottom, 12)

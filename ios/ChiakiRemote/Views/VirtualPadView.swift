@@ -299,11 +299,13 @@ private struct StickZone: View {
 
 // MARK: - Touchpad toàn màn hình (giống touchpad của DualSense)
 
-/// Cả màn hình là một touchpad:
+/// Vùng touchpad nằm đúng trong khung hình game đang stream (tỉ lệ `aspect`, căn giữa), không rộng hơn:
 /// - Vuốt/chạm giữ: gửi vị trí ngón tay lên touchpad của PS (như vuốt trên touchpad DS5).
 /// - Chạm nhanh (không di chuyển): gửi thêm một lần nhấn nút Touchpad (click), như bấm vào touchpad DS5.
+/// Ẩn hoàn toàn khi không chạm; chỉ hiện viền mờ và chấm theo ngón tay khi đang chạm.
 struct TouchpadSurface: View {
     @ObservedObject var inputMixer: InputMixer
+    var aspect: CGFloat = 16.0 / 9.0
     @State private var touchPoint: CGPoint? = nil
     @State private var startTime: Date? = nil
     @State private var startPoint: CGPoint = .zero
@@ -312,21 +314,23 @@ struct TouchpadSurface: View {
 
     var body: some View {
         GeometryReader { geo in
+            // Khung hình video: vừa khít (aspect-fit) trong màn hình, căn giữa
+            let containerAspect = geo.size.width / max(1, geo.size.height)
+            let vw: CGFloat = containerAspect > aspect ? geo.size.height * aspect : geo.size.width
+            let vh: CGFloat = containerAspect > aspect ? geo.size.height : geo.size.width / aspect
+
             ZStack {
                 Color.white.opacity(0.001)
-                RoundedRectangle(cornerRadius: 22)
-                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                    .padding(10)
-                Text("Touchpad")
-                    .font(.system(size: 28, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.12))
                 if let p = touchPoint {
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(Color.white.opacity(0.15), lineWidth: 1)
                     Circle()
                         .fill(Color.white.opacity(0.25))
                         .frame(width: 54, height: 54)
                         .position(p)
                 }
             }
+            .frame(width: vw, height: vh)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -342,13 +346,13 @@ struct TouchpadSurface: View {
                         touchPoint = p
                         inputMixer.setTouchpadPoint(
                             active: true,
-                            normalizedX: p.x / max(1, geo.size.width),
-                            normalizedY: p.y / max(1, geo.size.height)
+                            normalizedX: p.x / max(1, vw),
+                            normalizedY: p.y / max(1, vh)
                         )
                     }
                     .onEnded { value in
-                        let nx = value.location.x / max(1, geo.size.width)
-                        let ny = value.location.y / max(1, geo.size.height)
+                        let nx = value.location.x / max(1, vw)
+                        let ny = value.location.y / max(1, vh)
                         let elapsed = Date().timeIntervalSince(startTime ?? Date())
                         let isTap = !moved && elapsed < 0.35
                         startTime = nil
@@ -372,6 +376,7 @@ struct TouchpadSurface: View {
                         }
                     }
             )
+            .position(x: geo.size.width / 2, y: geo.size.height / 2)
         }
     }
 }
