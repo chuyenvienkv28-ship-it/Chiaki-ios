@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct StreamView: View {
     @Environment(\.dismiss) private var dismiss
@@ -78,28 +79,16 @@ struct StreamView: View {
                 }
             }
 
-            // Vạch gợi ý + vùng vuốt ở mép trái: vuốt từ trái sang phải để hiện thanh công cụ
+            // Vạch gợi ý ở mép trái (chỉ để nhìn, không chặn cảm ứng bên dưới)
             HStack(spacing: 0) {
-                ZStack(alignment: .leading) {
-                    Color.clear
-                    Capsule()
-                        .fill(Color.white.opacity(0.22))
-                        .frame(width: 4, height: 44)
-                        .padding(.leading, 4)
-                }
-                .frame(width: 26)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 12)
-                        .onEnded { value in
-                            if value.translation.width > 40 && abs(value.translation.height) < value.translation.width {
-                                showToolbar()
-                            }
-                        }
-                )
+                Capsule()
+                    .fill(Color.white.opacity(0.22))
+                    .frame(width: 4, height: 44)
+                    .padding(.leading, 4)
                 Spacer()
             }
             .ignoresSafeArea()
+            .allowsHitTesting(false)
 
             if toolbarVisible {
                 VStack {
@@ -157,14 +146,29 @@ struct StreamView: View {
                 .padding()
             }
         }
+        // Vuốt từ sát mép trái sang phải để hiện thanh công cụ. Dùng cử chỉ song song trên toàn màn hình,
+        // tọa độ toàn cục, nên hoạt động ở mọi chế độ (kể cả touchpad toàn màn hình) mà không chặn các nút.
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 20, coordinateSpace: .global)
+                .onEnded { value in
+                    let horizontal = value.translation.width
+                    if value.startLocation.x < 48,
+                       horizontal > 60,
+                       abs(value.translation.height) < horizontal {
+                        showToolbar()
+                    }
+                }
+        )
         .statusBarHidden(true)
         .onAppear {
             inputMixer.sessionManager = sessionManager
             inputMixer.buttonHapticEnabled = settings.buttonHapticEnabled
             inputMixer.swapCrossMoon = settings.swapCrossMoon
+            UIApplication.shared.isIdleTimerDisabled = true   // không tắt màn hình khi đang stream
             sessionManager.start(console: console, settings: settings)
         }
         .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
             sessionManager.stop()
         }
     }
