@@ -23,17 +23,19 @@ struct ChiakiButtonMask {
 }
 
 @MainActor
+// Không dùng @Published: các giá trị này đổi hàng chục lần mỗi giây khi chơi, nếu phát tín hiệu thì
+// SwiftUI dựng lại giao diện liên tục trên luồng chính và làm khựng cả hình ảnh. Không có view nào đọc chúng để vẽ.
 final class InputMixer: ObservableObject {
-    @Published var virtualButtons: UInt32 = 0
-    @Published var virtualL2: UInt8 = 0
-    @Published var virtualR2: UInt8 = 0
-    @Published var virtualLeftX: Int16 = 0
-    @Published var virtualLeftY: Int16 = 0
-    @Published var virtualRightX: Int16 = 0
-    @Published var virtualRightY: Int16 = 0
-    @Published var touchActive: Bool = false
-    @Published var touchX: UInt16 = 0
-    @Published var touchY: UInt16 = 0
+    var virtualButtons: UInt32 = 0
+    var virtualL2: UInt8 = 0
+    var virtualR2: UInt8 = 0
+    var virtualLeftX: Int16 = 0
+    var virtualLeftY: Int16 = 0
+    var virtualRightX: Int16 = 0
+    var virtualRightY: Int16 = 0
+    var touchActive: Bool = false
+    var touchX: UInt16 = 0
+    var touchY: UInt16 = 0
 
     weak var sessionManager: StreamSessionManager?
     var buttonHapticEnabled: Bool = true

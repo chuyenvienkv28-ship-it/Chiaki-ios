@@ -30,10 +30,10 @@ final class StreamSessionManager: ObservableObject {
         let selfPtr = Unmanaged.passUnretained(self).toOpaque()
 
         let videoCallback: ChiakiShimVideoCallback = { buf, size, user in
-            guard let buf = buf, let user = user, size > 0 else { return }
+            guard let buf = buf, let user = user, size > 0 else { return false }
             let manager = Unmanaged<StreamSessionManager>.fromOpaque(user).takeUnretainedValue()
-            let data = Data(bytes: buf, count: size)
-            manager.videoRenderer.decodeFrame(data: data)
+            // Truyền thẳng con trỏ của libchiaki (không tạo Data), kết quả false -> libchiaki xin keyframe mới
+            return manager.videoRenderer.decodeFrame(buffer: UnsafeBufferPointer(start: buf, count: size))
         }
 
         let audioCallback: ChiakiShimAudioCallback = { buf, samplesCount, user in
