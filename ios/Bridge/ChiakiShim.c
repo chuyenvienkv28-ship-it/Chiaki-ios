@@ -45,7 +45,7 @@ static bool shim_video_cb(uint8_t *buf, size_t buf_size, int32_t frames_lost, bo
     (void)frame_recovered;
     ChiakiShimSession *s = (ChiakiShimSession *)user;
     if (s && s->video_cb) {
-        s->video_cb(buf, buf_size, s->user);
+        return s->video_cb(buf, buf_size, s->user);
     }
     return true;
 }

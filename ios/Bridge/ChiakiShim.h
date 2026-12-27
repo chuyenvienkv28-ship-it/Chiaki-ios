@@ -9,7 +9,8 @@
 extern "C" {
 #endif
 
-typedef void (*ChiakiShimVideoCallback)(const uint8_t *buf, size_t buf_size, void *user);
+// Trả về false nếu chưa giải mã được frame: libchiaki sẽ yêu cầu keyframe mới
+typedef bool (*ChiakiShimVideoCallback)(const uint8_t *buf, size_t buf_size, void *user);
 typedef void (*ChiakiShimAudioCallback)(const int16_t *buf, size_t samples_count, void *user);
 typedef void (*ChiakiShimEventCallback)(int event_type, const char *reason, void *user);
 typedef void (*ChiakiShimRumbleCallback)(uint8_t left, uint8_t right, void *user);
